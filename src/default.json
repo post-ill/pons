@@ -1,0 +1,24 @@
+{
+    "name": "pons",
+    "rogen": "rogen",
+    "tree": {
+        "$className": "DataModel",
+        "ReplicatedStorage": {
+            "Shared": {
+                "$path": "src/Shared"
+            }
+        },
+        "StarterPlayer": {
+            "StarterPlayerScripts": {
+                "Client": {
+                    "$path": "src/Client"
+                }
+            }
+        },
+        "ServerScriptService": {
+            "Server": {
+                "$path": "src/Server"
+            }
+        }
+    }
+}

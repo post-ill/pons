@@ -1,0 +1,102 @@
+name: Release
+on:
+    pull_request:
+        types: [closed]
+        branches: [master]
+    push:
+        branches: [master]
+        paths: [VERSION]
+permissions:
+    contents: write
+concurrency:
+    group: release
+    cancel-in-progress: false
+jobs:
+    prepare:
+        outputs:
+            version: ${{ steps.version.outputs.version }}
+            exists: ${{ steps.tag.outputs.exists }}
+            commit: ${{ steps.checkout.outputs.commit }}
+        if: github.event_name == 'push' || (github.event.pull_request.merged == true && github.event.pull_request.base.ref == 'master')
+        runs-on: ubuntu-latest
+        steps:
+            - name: Checkout master
+              id: checkout
+              uses: actions/checkout@v4
+              with:
+                  ref: master
+            - name: Read version
+              id: version
+              run: |
+                  set -e
+                  version="$(tr -d '[:space:]' < VERSION)"
+                  if [[ ! $version =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+                      echo "::error::VERSION is not a valid semantic version: $version"
+                      exit 1
+                  fi
+                  echo "version=$version" >> "$GITHUB_OUTPUT"
+            - name: Check tag does not exist
+              id: tag
+              env:
+                  VERSION: ${{ steps.version.outputs.version }}
+              run: |
+                  set -e
+                  existing="$(git ls-remote --tags origin "refs/tags/v$VERSION")"
+                  if [[ -n "$existing" ]]; then
+                      echo "exists=true" >> "$GITHUB_OUTPUT"
+                      echo "::warning::Tag v$VERSION already exists; skipping release."
+                  else
+                      echo "exists=false" >> "$GITHUB_OUTPUT"
+                  fi
+
+    build:
+        needs: prepare
+        if: needs.prepare.outputs.exists == 'false'
+        strategy:
+            matrix:
+                include:
+                    - runner: ubuntu-latest
+                      platform: linux-x86_64
+                    - runner: windows-latest
+                      platform: windows-x86_64
+                    - runner: macos-15-intel
+                      platform: macos-x86_64
+                    - runner: macos-15
+                      platform: macos-aarch64
+        runs-on: ${{ matrix.runner }}
+        env:
+            ARCHIVE: pons-${{ needs.prepare.outputs.version }}-${{ matrix.platform }}.zip
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  ref: ${{ needs.prepare.outputs.commit }}
+            - uses: dtolnay/rust-toolchain@stable
+            - run: cargo build --release --locked
+            - name: Package Unix binary
+              if: runner.os != 'Windows'
+              run: zip -j "$ARCHIVE" target/release/pons
+            - name: Package Windows binary
+              if: runner.os == 'Windows'
+              run: Compress-Archive -Path target/release/pons.exe -DestinationPath $env:ARCHIVE
+            - uses: actions/upload-artifact@v4
+              with:
+                  name: ${{ matrix.platform }}
+                  path: ${{ env.ARCHIVE }}
+                  if-no-files-found: error
+
+    release:
+        needs: [prepare, build]
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/download-artifact@v4
+              with:
+                  merge-multiple: true
+            - name: Tag and create GitHub release
+              env:
+                  VERSION: ${{ needs.prepare.outputs.version }}
+                  COMMIT: ${{ needs.prepare.outputs.commit }}
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              run: |
+                  tag="v$VERSION"
+                  gh release create "$tag" pons-*.zip --repo "$GITHUB_REPOSITORY" \
+                      --target "$COMMIT" --title "$tag" --generate-notes

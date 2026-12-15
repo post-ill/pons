@@ -1,0 +1,11 @@
+[package]
+name = "pons"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+notify = "9.0.0"
+serde_json = "1.0.157"
+
+[dev-dependencies]
+tempfile = { version = "3", default-features = false }
