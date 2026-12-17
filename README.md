@@ -1,5 +1,12 @@
 # pons
 
+> [!IMPORTANT]
+> **After two long days of active service, pons is retiring.** Turns out [luau-lsp 1.71.0](https://github.com/JohnnyMorganz/luau-lsp/releases/tag/1.71.0) had already fixed the problem before I shipped pons. In my defense, I was busy writing pons.
+>
+> In Roblox mode, luau-lsp now resolves `.luaurc` aliases that point to `@game` paths through your project's sourcemap.
+>
+> Enable Roblox mode in your editor, keep your rogen sourcemap up to date, and map aliases directly in `.luaurc`. For example, set `"shared": "@game/ReplicatedStorage/Shared"` under `"aliases"` to use `require("@shared/Greeter/Greeting")` without running the pons watcher.
+
 **pons** brings full compatibility between **larvae** and **rogen** by enabling filesystem-based aliases in a few steps.
 
 ## Install
